@@ -1,9 +1,55 @@
 export function UiEvents(): Document {
     return <Document>
-        <Paragraph>In [Model a loading screen](/copeland-ts/book/model-ui-state/), the screen’s type tells the renderer what it can show. Now decide how it gets there. A click asks for an article. A response supplies a title or an error. A retry click asks to start over. Those events can happen at different times, and what each one should do depends on the current panel.</Paragraph>
-        <Heading level="2">Distinguish events from states</Heading>
-        <Paragraph>Give the panel’s current state and its incoming events separate enums. `Panel.Loading` means the panel is waiting. `PanelEvent.Requested` says something happened that might start a load. `PanelEvent.Received` carries the title from a completed request. Whether that title becomes the next `Panel.Ready` is a decision for the update function.</Paragraph>
-        <Paragraph>In this first version, the panel starts one request at a time. It accepts the initial click while idle, accepts retry only after failure, and accepts a completion only while loading. Every other event leaves the panel as it was. Keep those choices in a reducer, a function that takes the current state and one event and returns the next state.</Paragraph>
+        <Paragraph>The screen's type says what can be shown. Now decide how it changes. A click asks for an article. A response brings a title or an error. A retry asks to start over. They arrive at different times, and what each one should do depends on what the panel is showing when it arrives.</Paragraph>
+        <Heading level="2">A reducer routes events</Heading>
+        <Paragraph>A reducer answers one question: given the current state and one event, what's the next state? The event picks the rule. The current state decides whether the rule changes anything. A retry while failed starts loading again; a retry while showing an article does nothing.</Paragraph>
+        <Paragraph>In TypeScript, a union names each event and a switch routes it.</Paragraph>
+        <CodeBlock language="typescript">
+type Panel =
+    | { kind: "idle" }
+    | { kind: "loading" }
+    | { kind: "ready"; title: string }
+    | { kind: "failed"; message: string };
+
+type PanelEvent =
+    | { type: "requested" }
+    | { type: "received"; title: string }
+    | { type: "rejected"; message: string }
+    | { type: "retry" };
+
+function update(panel: Panel, event: PanelEvent): Panel {
+    switch (event.type) {
+        case "requested":
+            return panel.kind === "idle" ? { kind: "loading" } : panel;
+        case "received":
+            return panel.kind === "loading"
+                ? { kind: "ready", title: event.title }
+                : panel;
+        case "rejected":
+            return panel.kind === "loading"
+                ? { kind: "failed", message: event.message }
+                : panel;
+        case "retry":
+            return panel.kind === "failed" ? { kind: "loading" } : panel;
+    }
+    const unhandled: never = event;
+    return unhandled;
+}
+
+const idle: Panel = { kind: "idle" };
+const early = update(idle, { type: "received", title: "Too early" });
+const loading = update(early, { type: "requested" });
+const failed = update(loading, { type: "rejected", message: "Timed out" });
+const retrying = update(failed, { type: "retry" });
+console.log(early.kind, failed.kind, retrying.kind);
+        </CodeBlock>
+        <CodeBlock language="output">
+idle failed loading
+        </CodeBlock>
+        <Callout>Zustand shows how little machinery this needs. Its core store keeps the current value, applies updates and notifies subscribers. The optional Redux middleware feeds each action to the reducer you provide. Your application owns the switch and its rules. [Store source](https://github.com/pmndrs/zustand/blob/main/src/vanilla.ts) · [Redux middleware source](https://github.com/pmndrs/zustand/blob/main/src/middleware/redux.ts).</Callout>
+        <Heading level="2">Events and states are different enums</Heading>
+        <Paragraph>In Copeland, give the panel's states and its incoming events separate enums. `Panel.Loading` means the panel is waiting. `PanelEvent.Requested` means something happened that *might* start a load. Whether a received title becomes `Panel.Ready` is the reducer's decision.</Paragraph>
+        <Paragraph>In this first version the panel starts one request at a time. It accepts the first click while idle, a retry only after failure, and a completion only while loading. Every other event leaves the panel as it was.</Paragraph>
         <CodeBlock language="copeland">
 enum Panel {
     Idle,
@@ -91,12 +137,25 @@ Loading...
 Patterns in UI
 Patterns in UI
         </CodeBlock>
-        <Heading level="2">Read the two decisions separately</Heading>
-        <Paragraph>The switch in `Update` asks what happened. It uses the [same pattern rules as match](/copeland-ts/book/enums-and-match/#choose-match-or-switch). For a rejected request, it takes the error message out of the event and proposes a failed panel. The match in `Complete` asks whether the current panel can accept that outcome. A loading panel accepts it. An idle, ready, or failed panel retains its state. A pattern like `Ready(_)` matches a ready panel without binding the title, since that branch returns the existing panel as a whole.</Paragraph>
-        <Paragraph>Each match names all the relevant cases. If you add a new event, start at `Update`. If you add a new panel state, the matches that decide what to display or which actions to accept all need a decision. In a real interface, the same panel state can also drive the disabled state of a retry button. That keeps the visual controls and the update rules tied to the same model.</Paragraph>
-        <Heading level="2">Run the reducer without a browser</Heading>
-        <Paragraph>The example feeds events directly into the reducer. It builds and runs on Node and .NET with the same trace. The first line shows that an early result leaves the panel idle. The last shows that a retry delivered after success leaves the article visible. You can create either sequence without clicking a button, starting a server, or waiting for a timeout.</Paragraph>
-        <Paragraph>In an application, the host starts the fetch when a request is accepted, then dispatches a received or rejected event on completion. The reducer is ordinary synchronous code. The view reads its result, and the host owns the network call. Try sending a second `Requested` event while already loading and compare the text before and after.</Paragraph>
-        <Paragraph>So far, `Loading` only says that a request is pending. What if the user can pick a different article while that request is still running? Give each load its own identity in [Handle out-of-order responses](/copeland-ts/book/stale-ui-responses/).</Paragraph>
+        <Heading level="2">Two decisions, read separately</Heading>
+        <Paragraph>`Update` asks *what happened?* It takes the message out of a rejection and proposes a failed panel. `Complete` asks *can the current panel accept that?* Only a loading panel can. `Ready(_)` matches a ready panel without binding its title, because that arm returns the panel unchanged.</Paragraph>
+        <Paragraph>Both matches name every case. Add an event and `Update` won't compile until it handles it. Add a panel state and every match that decides what to display or accept needs a decision. The retry button's enabled state can come from the same panel value, which keeps the controls and the rules tied to one model.</Paragraph>
+        <Heading level="2">Why this is worth it</Heading>
+        <List>
+            <Item>
+                <Paragraph>**One place for the rules.** A click, a keyboard shortcut and a response handler all send events through the same function. "Retry is only legal after failure" is written once.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>**Bugs become reproducible values.** To debug an unexpected screen, read the event and the state it arrived in. To reproduce it, call `Update` with those two values. No browser, server or timer needed.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>**The same trace runs on both runtimes.** The example builds for Node and .NET and prints the same six lines. The first shows an early result leaving the panel idle; the last shows a stray retry leaving the article visible.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>**Ignoring an event is free.** An ignored event returns the existing value. A store that compares references can skip notifying subscribers.</Paragraph>
+            </Item>
+        </List>
+        <Paragraph>The host does the side effects: it starts the fetch when a request is accepted and dispatches the outcome when it finishes. The reducer stays synchronous and pure. Try sending a second `Requested` while loading and compare the before and after.</Paragraph>
+        <Paragraph>So far `Loading` only says a request is pending. The browser version also gives each load an identity, which [Handle out-of-order responses](/copeland-ts/book/stale-ui-responses/) works through.</Paragraph>
     </Document>;
 }

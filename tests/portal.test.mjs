@@ -36,7 +36,10 @@ test("native TSX emits typed document events and static articles", () => {
   assert.match(html, /aria-current="page" href="\/copeland-ts\/writing-docs\/"/);
   assert.match(html, /data-language="tsx"><span class="syntax-keyword">export<\/span>/);
   assert.match(html.replaceAll(/<\/?span[^>]*>/g, ""), /&lt;Document&gt;/);
-  assert.match(outputs.get("/copeland-ts/installation/").content, /--add-source &lt;feed&gt;/);
+  const installation = outputs.get("/copeland-ts/installation/").content;
+  assert.match(installation, /--tool-path \.\/tools/);
+  assert.match(installation, /--configfile BookTool\.Config/);
+  assert.match(installation, /copeland-ts-0\.1\.0-preview\.2\.vsix/);
   const oct = outputs.get("/oct/cli/").content;
   assert.match(oct, /oct &lt;command&gt;/);
   for (const anchor of [
@@ -74,39 +77,59 @@ test("the static highlighter preserves and escapes the original snippet", () => 
   assert.equal(HighlightCode(source, "output"), Escape(source));
 });
 
-test("the project placeholder links to a book with ordered chapter navigation", () => {
+test("the project overview links to a book with ordered chapter navigation", () => {
   const pages = checked(PlanPages());
-  const bookRoutes = [
-    "/copeland-ts/book/",
-    "/copeland-ts/book/first-program/",
-    "/copeland-ts/book/values-and-functions/",
-    "/copeland-ts/book/records-and-collections/",
-    "/copeland-ts/book/enums-and-match/",
-    "/copeland-ts/book/absence-and-failure/",
-    "/copeland-ts/book/modules-and-testing/",
-    "/copeland-ts/book/model-ui-state/",
-    "/copeland-ts/book/reduce-ui-events/",
-    "/copeland-ts/book/stale-ui-responses/",
-    "/copeland-ts/book/async-estimates/",
-    "/copeland-ts/book/batch-estimates/",
-    "/copeland-ts/book/types-and-interfaces/",
-    "/copeland-ts/book/generics-and-templates/",
-    "/copeland-ts/book/static-evaluation/",
-    "/copeland-ts/book/npm-packages/",
-    "/copeland-ts/book/nuget-packages/",
-    "/copeland-ts/book/package-targets/",
+  const base = "/copeland-ts/book/";
+  const sections = [
+    ["", [""]],
+    ["Getting started", ["tour", "first-program", "editor-setup"]],
+    ["Copeland TS basics", ["values-and-functions", "records-and-collections", "record-tables-and-queries", "enums-and-match", "absence-and-failure", "classes", "types-and-interfaces", "modules-and-testing"]],
+    ["Build a UI", ["first-view", "model-ui-state", "reduce-ui-events", "wire-ui-events", "layout-and-styling", "reusable-components", "forms-and-accessibility"]],
+    ["Concurrency", ["async-estimates", "stale-ui-responses", "state-and-effects-with-flow", "batch-estimates"]],
+    ["Ship the UI", ["test-your-ui", "publish-your-ui"]],
+    ["Programs that run at build time", ["generics-and-templates", "static-evaluation"]],
+    ["Packages and interoperability", ["npm-packages", "nuget-packages", "package-targets"]],
+    ["Beyond applications", ["writing-the-book", "visual-typescript"]],
+    ["Appendix", ["coming-from-typescript"]],
   ];
-  const chapters = pages.filter((plan) => plan.route.startsWith("/copeland-ts/book/"));
+  const route = (slug) => slug ? base + slug + "/" : base;
+  const bookRoutes = sections.flatMap(([, slugs]) => slugs.map(route));
+  const chapters = pages.filter((plan) => plan.route.startsWith(base));
   assert.deepEqual(chapters.map((plan) => plan.route), bookRoutes);
+  const index = chapters[0];
+  const indexHtml = checked(RenderArticle(index, Content(index.page.id))).content;
+  const indexArticle = indexHtml.split("<article>")[1].split("</article>")[0];
+  const contents = indexArticle.slice(indexArticle.indexOf('<h2 id="getting-started">'));
+  assert.deepEqual(
+    Array.from(contents.matchAll(/href="(\/copeland-ts\/book\/[^"]+)"/g), ([, url]) => url),
+    bookRoutes.slice(1),
+  );
+  const handsOn = [
+    "editor-setup", "first-view", "wire-ui-events", "layout-and-styling", "reusable-components",
+    "forms-and-accessibility", "test-your-ui", "publish-your-ui",
+  ].map(route);
+  assert.match(indexArticle, /href="\/copeland-ts\/book\/example\/"/);
+  assert.match(indexArticle, /0\.1\.0-preview\.2 book build/);
+  assert.doesNotMatch(contents, /Planned chapter\./);
   for (const chapter of chapters) {
-    assert.deepEqual(chapter.navigation.map((link) => link.url), bookRoutes);
-    const article = checked(RenderArticle(chapter, Content(chapter.page.id)));
-    assert.ok(article.content.includes(`aria-current="page" href="${chapter.route}"`));
-    assert.doesNotMatch(article.content, /<script\b/);
+    assert.deepEqual(chapter.navigation.map((group) => [group.title, group.links.map((link) => link.url)]),
+      sections.map(([title, slugs]) => [title, slugs.map(route)]));
+    const { content } = checked(RenderArticle(chapter, Content(chapter.page.id)));
+    assert.ok(content.includes(`aria-current="page" href="${chapter.route}"`));
+    assert.doesNotMatch(content, /<script\b/);
+    assert.doesNotMatch(content, /(?:Check:|TODO:|Project homepage in progress)/);
+    if (chapter.page.part) {
+      assert.ok(content.includes(`<details open><summary>${chapter.page.part}</summary>`));
+    }
+    if (handsOn.includes(chapter.route)) {
+      assert.doesNotMatch(content, /This chapter is planned\./);
+      assert.match(content, /<pre><code/);
+    }
   }
 
   const front = checked(RenderDirectories()).find((file) => file.path === "/copeland-ts/");
-  assert.match(front.content, /Project homepage in progress/);
+  assert.match(front.content, /immutable application values/);
+  assert.match(front.content, /href="\/copeland-ts\/installation\//);
   assert.match(front.content, /href="\/copeland-ts\/book\/">The Copeland TS Book</);
   assert.doesNotMatch(front.content, /href="\/copeland-ts\/book\/first-program\//);
 });

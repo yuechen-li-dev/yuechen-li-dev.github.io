@@ -1,9 +1,9 @@
 export function StaleResponses(): Document {
     return <Document>
-        <Paragraph>A user selects article A, then selects article B before the first response arrives. If we extend the reducer from [Reduce UI events](/copeland-ts/book/reduce-ui-events/) to start B’s request immediately, an early response for A could still win. The old reducer accepts any completion while the panel is loading. That also lets an old failure replace the newer loading message.</Paragraph>
+        <Paragraph>A user selects article A, then B before A's response arrives. If A's response is slow and lands last, a naive panel shows A while the user asked for B. Every UI that loads data has this bug somewhere, usually reported as "sometimes the wrong item shows up".</Paragraph>
+        <Paragraph>The fix is to give each load an identity and make the reducer accept a response only if its identity is still current.</Paragraph>
         <Heading level="2">Give a load an identity</Heading>
-        <Paragraph>Assign an ID when a selection starts a request. Put that ID in the loading state. When the host finishes the request, have it dispatch the original ID with the success or failure. The panel can now ask whether the response belongs to the load it is still showing.</Paragraph>
-        <Paragraph>Use a record for the data that must survive any phase. `Model.nextRequest` is the next ID to allocate, whether the panel is idle, loading, ready, or failed. The active request ID belongs specifically to `Panel.Loading`. Once an outcome is accepted, the panel leaves that case and stops accepting outcomes for the completed request.</Paragraph>
+        <Paragraph>Allocate an ID when a selection starts a request, and put it in the loading state. The host sends the same ID back with the outcome. `Model.nextRequest` survives every phase, so it lives in a record beside the panel. The active ID belongs specifically to `Panel.Loading`; once an outcome is accepted, the panel leaves that case and the ID is gone.</Paragraph>
         <CodeBlock language="copeland">
 enum Panel {
     Idle,
@@ -92,12 +92,11 @@ Article B
 Article B
 Could not load: Connection lost
         </CodeBlock>
-        <Heading level="2">Follow both ways a response can be ignored</Heading>
-        <Paragraph>The example tests two possible outcomes for request 1 from the same starting point, just after request 2 starts. Both leave request 2 on screen because the active ID and the event ID differ. The rest of the trace continues from the stale success. Request 2 succeeds and the panel moves to `Ready`. A duplicate response with that same ID leaves the title alone because the reducer only accepts a response in the loading case. Request 3 fails while it is active, so its error becomes visible.</Paragraph>
-        <Paragraph>The `with` expressions make new record values. The first load still has ID 1 after you start the second load. Both success and failure call the same `Complete` function, so they apply the same acceptance rule. In a test you can build a prefix of the trace once, then feed different completions into it to see what the panel does.</Paragraph>
+        <Heading level="2">Two ways a response is ignored</Heading>
+        <Paragraph>The trace tries two outcomes for request 1 from the same starting point, just after request 2 started. Both leave request 2 on screen: the IDs differ. Request 2 then succeeds. A duplicate response with ID 2 changes nothing, because the panel is no longer loading. Request 3 fails while active, so its error shows.</Paragraph>
+        <Paragraph>Look at how the test is built. `second` is a value, and immutable, so the program feeds it two different completions and gets two independent results. That's the payoff from [using immutable records](/copeland-ts/book/records-and-collections/): a prefix of a trace is a fixture you can branch from as many times as you like.</Paragraph>
         <Heading level="2">Carry the ID across the host boundary</Heading>
-        <Paragraph>When wiring up a real fetch, the host uses the selected article key to choose what to fetch. It captures the newly assigned request ID to identify that particular attempt. The same article can be selected twice and get two different request IDs. Dispatch the captured ID when the promise settles. Reading the latest ID at completion time would label an old response with the new load’s ID and defeat the check. If a host can cancel a superseded request, cancellation saves work. Keep the ID check because a response may already be queued when cancellation happens.</Paragraph>
-        <Paragraph>Try delivering request 2’s success before request 1’s. Use the same state just after request 2 starts, then feed it both events in the opposite order. Article B should remain visible in either trace. For a larger test suite, assert the state case and its data directly. The display text in this example makes the sequence easy to read, but different states can have the same copy.</Paragraph>
-        <Paragraph>Next, see how to [wait for work with async and await](/copeland-ts/book/async-estimates/) when a result depends on a load.</Paragraph>
+        <Paragraph>The host uses the article key to choose *what* to fetch and the captured request ID to identify *this attempt*. The same article can be selected twice and get two IDs. Dispatch the captured ID when the promise settles; reading the latest ID at completion would label an old response as new and defeat the check. Cancelling a superseded request saves work, but keep the check: a response can already be queued when you cancel.</Paragraph>
+        <Paragraph>Try delivering request 2's success before request 1's. B stays visible either way. In a real suite, assert the state case and its data directly; display text is easy to read but different states can share copy.</Paragraph>
     </Document>;
 }

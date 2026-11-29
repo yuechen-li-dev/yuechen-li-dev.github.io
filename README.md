@@ -10,10 +10,15 @@ and technical diagrams live in `public/aetheris/assets`.
 ## Build and check
 
 Use the TSPack release in `.tspack-version`, Node.js 22, and .NET 10.
-The [Pages workflow](.github/workflows/pages.yml) pins and builds the Copeland CLI
-from source. For a local build, build that same Copeland revision and set
-`COPELAND_CLI` to the absolute path of its `Copeland.Cli.dll`. The default
-location is `.tspack/copeland/Copeland.Cli.dll`.
+The [Pages workflow](.github/workflows/pages.yml) packs and installs the pinned
+Copeland tool and SDK from a local feed. Follow the [book installation guide](https://yuechen-li-dev.github.io/copeland-ts/installation/)
+to use the provided feed or build it from source. For a local build, set
+`COPELAND_CLI` to the absolute path of the installed tool’s `Copeland.Cli.dll`
+inside its `.store` directory. Use `COPELAND_BOOK_TSCL` for the absolute path
+to the installed `tscl` executable (`tscl.exe` on Windows), and
+`COPELAND_BOOK_FEED` for the local NuGet feed used by the package recipe.
+Without overrides, the checks expect the CLI in `.tspack/copeland` and the feed
+in `.tspack/book-feed`.
 
 ```sh
 tspack sync
@@ -63,6 +68,17 @@ The npm and NuGet chapters use `language="copeland-npm"` and
 project files. The checker restores the packages, runs the two projects, and
 checks the emitted ESM import and CLR call. Set `TSPACK_BIN` to an absolute
 path if the pinned TSPack executable is outside PATH.
+
+In the site registry, set a chapter's `part` to its book section title and
+keep entries for the same part together. The registry supplies the book's
+table of contents and sidebar in that order. For a planned chapter, include
+its checkpoint and prerequisites in its TSX page and mark it as planned in
+the chapter summary.
+
+The UI chapters share the runnable [article panel](examples/article-panel).
+It builds during `tspack run docs-build` and ships under
+`/copeland-ts/book/example/`. The site's test target exercises the
+example's compiled reducer, form validation, and document exports.
 
 Change the shared palette, component styles, and breakpoints in
 [`Theme.ts`](docs-compiler/src/Theme.ts). The theme uses immutable records,

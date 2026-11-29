@@ -1,8 +1,8 @@
 export function NugetPackages(): Document {
     return <Document>
-        <Paragraph>On .NET, the queue can use Newtonsoft.Json to quote a task title. Keep the familiar NuGet setup and call the library from Copeland TS. The .NET SDK resolves the assembly, Copeland binds a method from its metadata, and the generated C# calls it directly.</Paragraph>
+        <Paragraph>On .NET, the queue can use Newtonsoft.Json to quote a task title. Keep the normal NuGet setup; call the library from Copeland.</Paragraph>
         <Heading level="2">Use a normal SDK project</Heading>
-        <Paragraph>Create a new directory with a `Queue.csproj` file. This example uses .NET 10 and the published Copeland TS SDK preview. The SDK adds the Copeland compiler to the MSBuild pipeline. The second package reference is the application dependency. [Newtonsoft.Json package](https://www.nuget.org/packages/Newtonsoft.Json/13.0.4).</Paragraph>
+        <Paragraph>The Copeland SDK package adds the compiler to the MSBuild pipeline. Newtonsoft.Json is an ordinary dependency, and `CopelandCompile` lists the Copeland source. See the [Newtonsoft.Json package](https://www.nuget.org/packages/Newtonsoft.Json/13.0.4).</Paragraph>
         <CodeBlock language="xml">
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
@@ -10,13 +10,13 @@ export function NugetPackages(): Document {
         <TargetFramework>net10.0</TargetFramework>
     </PropertyGroup>
     <ItemGroup>
-        <PackageReference Include="Copeland.TS.Sdk" Version="0.1.0-preview.1" PrivateAssets="all" />
+        <PackageReference Include="Copeland.TS.Sdk" Version="0.1.0-preview.2" PrivateAssets="all" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <CopelandCompile Include="QueueJson.ts" />
     </ItemGroup>
 </Project>
         </CodeBlock>
-        <Paragraph>Save the following as `QueueJson.ts`. `using` opens a CLR namespace. Use the namespace published by the assembly, which may differ from the package ID. Here the package and namespace are both Newtonsoft.Json.</Paragraph>
+        <Paragraph>Save this as `QueueJson.ts`. `using` opens a CLR namespace, which may differ from the package ID.</Paragraph>
         <CodeBlock language="copeland-nuget">
 using Newtonsoft.Json;
 
@@ -24,28 +24,28 @@ export function Encode(title: string): string {
     return JsonConvert.ToString(title);
 }
         </CodeBlock>
-        <Paragraph>Save this entry point as `Program.cs`. In this project the SDK generates `Queue.Copeland.QueueJson` for the Copeland module. The C# entry point calls it as it would call another .NET method. The call into the NuGet library lives in the Copeland file.</Paragraph>
+        <Paragraph>Call it from `Program.cs`. The SDK generates `Queue.Copeland.QueueJson` for the module, and C# calls it like any other .NET method.</Paragraph>
         <CodeBlock language="csharp">
 using Queue.Copeland;
 
 System.Console.WriteLine(QueueJson.Encode("Ship the docs"));
         </CodeBlock>
         <Heading level="2">Restore and run</Heading>
+        <Paragraph>Before restoring, copy the [NuGet.Config shown in the next chapter](/copeland-ts/book/package-targets/#run-an-npm-package-from-net) beside the project and update the preview feed path. The package-source mapping selects the same SDK build used by the rest of the book.</Paragraph>
         <CodeBlock language="console">
-dotnet restore
+dotnet restore --configfile NuGet.Config --packages obj/preview-packages
 dotnet run --no-restore
         </CodeBlock>
         <CodeBlock language="output">
 "Ship the docs"
         </CodeBlock>
-        <Heading level="2">Follow the call into the CLR</Heading>
-        <Paragraph>NuGet chooses the package version and the assets that match the project’s target framework. MSBuild resolves the reference assemblies and passes their paths to the Copeland compiler. Copeland reads the CLR metadata, checks the arguments, and selects the string overload. MSBuild compiles the resulting C# together with `Program.cs`. That is why Copeland source and C# can use dependencies restored by the same project. [NuGet PackageReference](https://learn.microsoft.com/en-us/nuget/consume-packages/package-references-in-project-files).</Paragraph>
-        <Paragraph>Open `obj/Debug/net10.0/Copeland/QueueJson.g.cs` after the build. The body contains the direct call below. No Node process or interop serialization is needed for this call.</Paragraph>
+        <Heading level="2">What the compiler emitted</Heading>
+        <Paragraph>NuGet picks the version and assets for the target framework. MSBuild passes the reference assemblies to Copeland, which reads their metadata, checks the argument and selects the `string` overload. MSBuild then compiles the generated C# together with `Program.cs`. Open `obj/Debug/net10.0/Copeland/QueueJson.g.cs`:</Paragraph>
         <CodeBlock language="csharp">
 return global::Newtonsoft.Json.JsonConvert.ToString(title);
         </CodeBlock>
-        <Paragraph>Start with CLR methods whose inputs and outputs the Copeland compiler can express, such as the string in this example. Constructors, readable properties, and supported instance and static overloads are also available. Check unfamiliar signatures against the [CLR interop guide](https://github.com/yuechen-li-dev/Copeland/blob/101b5b3826f7fbf3f2f564036756bd8991d51b3b/docs/Copeland/authoring/copeland-typescript-guide.md#clr-interop). For an API shape the compiler cannot bind, a small C# wrapper can expose the simpler signature your Copeland module needs. A nullable value or a thrown CLR exception does not automatically become a Copeland Option or Result.</Paragraph>
-        <Paragraph>A NuGet package written for Copeland can also ship a package contract that exposes named Copeland modules with `import`. Its build-transitive targets hand Copeland the contract on restore. Copeland can bind those module names and their declared CLR realizations. Ordinary CLR libraries such as Newtonsoft.Json use `using` and the assembly’s public metadata. [Copeland NuGet package design](https://github.com/yuechen-li-dev/Copeland/blob/101b5b3826f7fbf3f2f564036756bd8991d51b3b/docs/Copeland/architecture/copeland-nuget-packages.md).</Paragraph>
-        <Paragraph>Next, see which dependencies carry across a target change and how [package calls cross a runtime boundary](/copeland-ts/book/package-targets/).</Paragraph>
+        <Paragraph>A direct call to the library. No reflection, no marshalling, no Node process.</Paragraph>
+        <Paragraph>Constructors, readable properties and supported overloads also bind. When a CLR signature is too complex to express, write a small C# wrapper with the simpler signature your module needs. Note that a CLR `null` or a thrown CLR exception doesn't become an `Option` or Result automatically; convert at the boundary. See the [CLR interop guide](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/authoring/copeland-typescript-guide.md#clr-interop).</Paragraph>
+        <Paragraph>A NuGet package written *for* Copeland can also ship a package contract that exposes named Copeland modules you `import`. Its build-transitive targets hand the contract to Copeland on restore. See the [Copeland NuGet package design](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/architecture/copeland-nuget-packages.md).</Paragraph>
     </Document>;
 }
