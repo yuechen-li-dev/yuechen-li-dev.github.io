@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const cli = process.env.COPELAND_CLI ?? resolve(root, ".tspack/copeland/Copeland.Cli.dll");
+const npmCompiler = process.env.COPELAND_BOOK_TSCL ??
+  (process.platform === "win32" ? cli.replace(/\.dll$/, ".exe") : cli.replace(/\.dll$/, ""));
+const previewFeed = resolve(process.env.COPELAND_BOOK_FEED ?? join(root, ".tspack", "book-feed"));
 const { Content, PlanPages } = await import("../docs-compiler/dist/src/Site.node.js");
 
 function codeBlocks(events) {
@@ -110,11 +113,12 @@ async function checkPackageRecipes(scratch) {
   const [manifest, identity, workspace, npmSource, npmOutput, emittedJs] = packageRecipe("npm-packages",
     ["tsx", "xml", "tsx", "copeland-npm", "output", "javascript"]);
   const npmRoot = join(scratch, "npm-package");
-  const compiler = process.platform === "win32" ? cli.replace(/\.dll$/, ".exe") : cli.replace(/\.dll$/, "");
-  const compilerPath = JSON.stringify(resolve(compiler).replaceAll("\\", "/"));
+  const compilerPath = JSON.stringify(resolve(npmCompiler).replaceAll("\\", "/"));
   await mkdir(join(npmRoot, "src"), { recursive: true });
+  const bookCompilerPath = '"./tools/tscl"';
+  assert.ok(manifest.includes(bookCompilerPath), "The npm recipe should use the installed book tool");
   await writeFile(join(npmRoot, "manifest.tsx"),
-    manifest.replace('"./tools/Copeland.Cli"', compilerPath), "utf8");
+    manifest.replace(bookCompilerPath, compilerPath), "utf8");
   await writeFile(join(npmRoot, "Queue.csproj"), identity, "utf8");
   await writeFile(join(npmRoot, "tsconfig.tsx"), workspace, "utf8");
   await writeFile(join(npmRoot, "src", "Main.ts"), npmSource, "utf8");
@@ -135,13 +139,20 @@ async function checkPackageRecipes(scratch) {
   await writeFile(join(nugetRoot, "Queue.csproj"), project, "utf8");
   await writeFile(join(nugetRoot, "QueueJson.ts"), nugetSource, "utf8");
   await writeFile(join(nugetRoot, "Program.cs"), host, "utf8");
+  const [config] = packageRecipe("package-targets", ["xml"]);
+  const feedPlaceholder = "/path/to/copeland-preview/nuget";
+  assert.ok(config.includes(feedPlaceholder), "Missing preview feed placeholder");
+  const feedValue = previewFeed.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  await writeFile(join(nugetRoot, "NuGet.Config"), config.replace(feedPlaceholder, feedValue), "utf8");
   const dotnetOptions = {
     cwd: nugetRoot,
     encoding: "utf8",
     timeout: 90000,
     env: { ...process.env, NUGET_PACKAGES: join(scratch, "nuget-cache") },
   };
-  execFileSync("dotnet", ["restore"], { ...dotnetOptions, stdio: "inherit" });
+  execFileSync("dotnet", ["restore", "--configfile", "NuGet.Config", "--packages", "obj/preview-packages"],
+    { ...dotnetOptions, stdio: "inherit" });
   const actual = execFileSync("dotnet", ["run", "--no-restore"], dotnetOptions);
   assert.equal(actual.replaceAll("\r\n", "\n"), nugetOutput + "\n", "NuGet book recipe (.NET)");
   const generatedCs = await readFile(join(nugetRoot, "obj", "Debug", "net10.0", "Copeland", "QueueJson.g.cs"), "utf8");

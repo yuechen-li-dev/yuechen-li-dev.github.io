@@ -1,8 +1,8 @@
 export function RecordTables(): Document {
     return <Document>
-        <Paragraph>In [Records and collections](/copeland-ts/book/records-and-collections/) you built a queue from individual task values. A `record table` is useful when the data belongs together as a named set of rows with a fixed schema. You can declare the queue once, then ask for the tasks that fit or summarize their estimated minutes.</Paragraph>
+        <Paragraph>Applications are full of small fixed datasets: a list of plans, a set of feature flags, a menu, a seed queue. In TypeScript they're arrays of object literals, where a TypeScript annotation can check each entry's shape, but key uniqueness takes a separate rule. A Copeland `record table` declares the schema once, enforces a key, and gives you typed queries.</Paragraph>
         <Heading level="2">A table stores columns</Heading>
-        <Paragraph>Copeland stores all the IDs together, all the titles together, and so on. One position across those columns describes one task. Here is the queue written the way the columns line up.</Paragraph>
+        <Paragraph>Here's the queue written as columns. All the IDs are together, all the titles together, and one position across the columns is one task.</Paragraph>
         <CodeBlock language="copeland-fragment">
 record table Tasks {
     key id: int = [10, 20, 30, 40];
@@ -11,12 +11,9 @@ record table Tasks {
     ready: boolean = [true, true, false, true];
 }
         </CodeBlock>
-        <Paragraph>The second position has ID 20, title “Draft the guide,” and an estimate of 45 minutes. When you call `Tasks.rows()`, a row in that view reads each field at its position in the source columns. Creating the view does not copy the columns into an array of task objects. The view gives you a convenient way to read all the fields for one task together.</Paragraph>
-        <Heading level="2">Describe the same table by rows</Heading>
-        <Paragraph>You can also author the initializer one task per line, as the full example below does. Every row supplies each declared field once, and the compiler organizes the values into the same columns. In either form, `key id: int` says that IDs identify rows and must be unique. A task keeps its ID if you reorder the rows.</Paragraph>
-        <Heading level="2">Filter, project, and summarize</Heading>
-        <Paragraph>If you use TypeScript’s `filter` and `map`, the first query should look familiar. Call `rows()` to read a table as a sequence of typed rows. `where` keeps rows that pass a predicate, in their original order. `select` turns those rows into the values you want to return. Copeland uses LINQ-style method names here.</Paragraph>
-        <Paragraph>Save the following as `src/Hello.ts` in the workspace from [Your first program](/copeland-ts/book/first-program/). The queue starts with four tasks. Keeping the filter in `Fits` lets the list and its totals use the same admission rule.</Paragraph>
+        <Paragraph>`Tasks.rows()` reads those columns as a sequence of typed rows without copying them into an array of objects. You can also write the initializer one task per line, as below; the compiler organizes it into the same columns. Either way, `key id: int` says IDs identify rows and must be unique.</Paragraph>
+        <Heading level="2">Filter, project and summarize</Heading>
+        <Paragraph>If you know `filter` and `map`, the query reads naturally. Copeland uses LINQ's names: `where` keeps rows that pass a predicate, in order; `select` turns rows into the values you want; `summarize` reduces them to a typed record.</Paragraph>
         <CodeBlock language="copeland">
 record table Tasks {
     key id: int;
@@ -76,11 +73,60 @@ Triage inbox (15 min)
 Review a patch (20 min)
 2 tasks, 35 min total
         </CodeBlock>
-        <Paragraph>`Tasks.Row` is the row type that belongs to `Tasks`. The row view reads fields from the source table. `ToLine` picks two fields and constructs a smaller ordinary record. The query materializes those records as a `TaskLine[]`, which the example can pass to another function or loop over like any other array.</Paragraph>
-        <Paragraph>`Fits` captures the limit when the predicate is created. Both queries keep ready tasks whose individual estimate is at most 30 minutes. The result can total 35 minutes because each row is checked independently. A rule for choosing a set of tasks within a total budget would need to track the remaining time as it picks tasks.</Paragraph>
-        <Paragraph>`summarize` ends the second query with a typed record. Inside that expression, `count()` counts the rows that survived the filter and `sum(task.minutes)` adds their minutes. Keeping the result named means callers can read `totals.minutes` directly. For a total over zero matching rows, both fields are zero.</Paragraph>
-        <Heading level="2">Try a smaller limit</Heading>
-        <Paragraph>Change `limit` to 14 and run the example again. The ten-minute task is still waiting, so the output becomes `0 tasks, 0 min total`. Then mark **Check links** ready. It should be the only projected row. If you give it ID 10, the compiler reports the duplicate key before the query runs.</Paragraph>
-        <Paragraph>When you need one total per category, `groupBy` followed by `summarize` produces an array of typed summary records. See the [table authoring guide](https://github.com/yuechen-li-dev/Copeland/blob/e1a2773c830a1dbc2e68c7e06a7c32d13b593124/docs/Copeland/language/copeland-ts-table-authoring.md) and [typed summaries reference](https://github.com/yuechen-li-dev/Copeland/blob/e1a2773c830a1dbc2e68c7e06a7c32d13b593124/docs/Copeland/language/copeland-ts-table-summaries.md). Next, give a task a lifecycle with [payload enums and match](/copeland-ts/book/enums-and-match/).</Paragraph>
+        <Paragraph>A few things to notice:</Paragraph>
+        <List>
+            <Item>
+                <Paragraph>`Tasks.Row` is the row type that belongs to `Tasks`. `ToLine` projects two of its fields into an ordinary record, and the query materializes a plain `TaskLine[]`.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>`Fits` returns a predicate that captures `limit` explicitly with {"capture { limit }"}. A closure that outlives the function that made it names what it keeps. A first-class callable must explicitly capture outer local runtime values it reads, whether it is returned or used immediately; only supported immutable values can be captured. The aggregate projection in `summarize` and a `batch` body have their own binding rules.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>`summarize` ends with a named result. Inside it, `count()` and `sum(task.minutes)` aggregate the surviving rows. For zero rows, both are zero.</Paragraph>
+            </Item>
+        </List>
+        <Paragraph>The rule checks each task independently, which is why the total can exceed the limit. Choosing a *set* of tasks within a total budget is a different rule, one that tracks remaining time as it picks.</Paragraph>
+        <Heading level="2">Try it</Heading>
+        <Paragraph>Set `limit` to 14. The output becomes `0 tasks, 0 min total`. Mark **Check links** ready; it should be the only row. Give it ID 10 and the compiler reports the duplicate key before anything runs.</Paragraph>
+        <Heading level="2">Group tasks before totaling them</Heading>
+        <Paragraph>One summary answers a question about the whole filtered view. Add `groupBy` immediately before `summarize` when you want one result per key. In this standalone version, the first and third tasks have the same category. They contribute to the same summary even though they are not adjacent.</Paragraph>
+        <CodeBlock language="copeland">
+record table CategoryTasks {
+    key id: int = [10, 20, 30];
+    category: string = ["Review", "Writing", "Review"];
+    minutes: int = [15, 45, 20];
+}
+
+record CategoryTotal {
+    category: string;
+    tasks: int;
+    minutes: int;
+}
+
+function TotalsByCategory(): CategoryTotal[] {
+    return CategoryTasks.rows()
+        .groupBy(task => task.category)
+        .summarize<CategoryTotal>(task => ({
+            category: task.category,
+            tasks: count(),
+            minutes: sum(task.minutes),
+        }));
+}
+
+export function Main(): string {
+    const lines = MutableList<string>();
+    for (const total of TotalsByCategory()) {
+        const label: string = if total.tasks == 1 { "task" } else { "tasks" };
+        lines.append(`${total.category}: ${total.tasks} ${label}, ${total.minutes} min`);
+    }
+    return String.Join(lines.freeze(), String.FromCode(10));
+}
+        </CodeBlock>
+        <CodeBlock language="output">
+Review: 2 tasks, 35 min
+Writing: 1 task, 45 min
+        </CodeBlock>
+        <Paragraph>Groups come back in first-seen order. The result is an immutable array of summary records, not another table or a lazy view. The projection can copy the group key and aggregate the rows in that group. With no matching rows there are no groups; that differs from an ungrouped count, which returns one summary with zero.</Paragraph>
+        <Paragraph>See the [table authoring guide](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/language/copeland-ts-table-authoring.md) and the [summaries reference](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/language/copeland-ts-table-summaries.md).</Paragraph>
     </Document>;
 }

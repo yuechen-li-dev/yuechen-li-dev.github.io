@@ -1,10 +1,9 @@
 export function GenericsTemplates(): Document {
     return <Document>
-        <Paragraph>A queue can carry an estimate in minutes or a note about where the estimate came from. A generic record keeps the same structure and lets each caller choose the type of the payload. A generic function can then preserve that choice as it reads or writes the payload.</Paragraph>
-        <Heading level="2">Choose a declaration spelling</Heading>
-        <Paragraph>Copeland supports two spellings for the same generic declaration. Put the parameters after the name, as in traditional TypeScript, or write a `template` prefix before the declaration. Use the trailing parameters for short, familiar signatures. The prefix can make a longer list of constraints, defaults, and static settings easier to read. Keep the existing convention when you add to a module. The compiler accepts either spelling for functions, records, aliases, and interfaces. [Shared generics syntax](https://github.com/yuechen-li-dev/Copeland/blob/101b5b3826f7fbf3f2f564036756bd8991d51b3b/docs/Aurelian/visual-typescript-generics.md#two-spellings-one-meaning).</Paragraph>
-        <Heading level="2">Keep the payload type through a call</Heading>
-        <Paragraph>Save this as `src/Hello.ts` in the [book project](/copeland-ts/book/first-program/). `Pack` uses trailing parameters and infers the type from `5` in the first call. The second call supplies `string` explicitly. `Unpack` uses the prefix form. In both cases the caller gets back the same concrete payload type it put in.</Paragraph>
+        <Paragraph>A queue entry can carry an estimate in minutes, or a note about where the estimate came from. A generic record keeps the same structure and lets each caller choose the payload type, and a generic function preserves that choice.</Paragraph>
+        <Heading level="2">Two spellings, one meaning</Heading>
+        <Paragraph>Write type parameters after the name, as in TypeScript, or put a `template` prefix before the declaration. Use trailing parameters for short signatures; the prefix reads better once there are constraints, defaults and static settings. The compiler accepts either for functions, records, aliases and interfaces. See [shared generics syntax](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Aurelian/visual-typescript-generics.md#two-spellings-one-meaning).</Paragraph>
+        <Heading level="2">Types and values as parameters</Heading>
         <CodeBlock language="copeland">
 record Entry<T> {
     value: T;
@@ -45,11 +44,13 @@ Source: from the queue
 Custom reservation: 7 minutes
 Default reservation: 6 minutes
         </CodeBlock>
-        <Paragraph>A type parameter chooses a type. A `static` parameter in the same list chooses a value the compiler knows, such as the fixed buffer for a reservation. `Buffer: 2` selects the two-minute specialization. The `estimate` in parentheses is an ordinary argument. Calling `Reserve` still runs the sum at runtime. If the buffer can vary with user input, make it an ordinary value parameter too.</Paragraph>
-        <Paragraph>The compiler closes a generic declaration for the arguments a program actually uses. Calls with the same type and static arguments can share a specialization. More distinct combinations can increase compile work and the amount of emitted code, so use a static parameter when the value genuinely needs to be fixed. Try rewriting `Unpack` with trailing type parameters and rerun the program. [Specialization and execution](https://github.com/yuechen-li-dev/Copeland/blob/101b5b3826f7fbf3f2f564036756bd8991d51b3b/docs/Aurelian/visual-typescript-generics.md#specialization-and-execution-are-separate).</Paragraph>
-        <Heading level="2">Construct a value with instantiate</Heading>
-        <Paragraph>Copeland also uses `template` for a declaration that constructs a typed value during compilation. Look at what follows the parameter list. `template` before `function` gives that function generic parameters. `template` followed by a name and result type declares a construction template. Use `instantiate` to request its completed value.</Paragraph>
-        <Paragraph>Use this form when a compiler tool needs a typed artifact built from a fixed set of inputs. In a new directory, save this file as `Presets.ts`. `MakePreset` describes a project tree with one text file. `Example` uses `instantiate` to make that tree with a two-minute buffer.</Paragraph>
+        <Paragraph>`Pack` infers `int` from `5`; the second call names `string` explicitly; `Unpack` uses the prefix form. Each caller gets back exactly the type it put in.</Paragraph>
+        <Paragraph>`Reserve` shows what TypeScript generics can't do. `static Buffer: int = 1` is a *value* parameter the compiler knows at build time. {"Reserve<Buffer: 2>"} selects the two-minute specialization; the plain call uses the default. The `estimate` in parentheses is still an ordinary runtime argument. If the buffer can vary with user input, make it an ordinary parameter instead.</Paragraph>
+        <Heading level="2">Specialization is real</Heading>
+        <Paragraph>The compiler specializes the declaration for the type and static arguments the program actually uses. Calls with the same arguments share a specialization. JavaScript still has no Copeland type annotations or generic type parameters at runtime: it gets the specialized functions, not TypeScript-style type metadata. The CLR backend also consumes specialized code. More distinct argument combinations can increase build work and emitted size, so keep ordinary configuration as a runtime argument unless specialization earns its place.</Paragraph>
+        <Heading level="2">Build an artifact with instantiate</Heading>
+        <Paragraph>`template` has a second use: a declaration that *constructs a typed value during compilation*. Look at what follows the parameter list. `template` before `function` makes a generic function. `template` followed by a name and a result type declares a construction template, and `instantiate` asks for its completed value.</Paragraph>
+        <Paragraph>This is code generation without a code generator. In a new directory, save this as `Presets.ts`:</Paragraph>
         <CodeBlock language="copeland-template">
 template<static Name: string, static Buffer: int = 1> MakePreset: ProjectTree {
     emit(textFile("preset.txt", `${Name} buffer: ${Buffer} minutes`));
@@ -59,15 +60,13 @@ template<> Example: ProjectTree {
     return instantiate MakePreset<Name: "Morning", Buffer: 2>;
 }
         </CodeBlock>
-        <Paragraph>Run the template materializer to write the tree into a new directory.</Paragraph>
+        <Paragraph>Materialize it:</Paragraph>
         <CodeBlock language="console">
 tscl template materialize Presets.ts --entry Example --output ./preset-preview
         </CodeBlock>
-        <Paragraph>Open `preset-preview/preset.txt` to see the generated content.</Paragraph>
         <CodeBlock language="file:preset.txt">
 Morning buffer: 2 minutes
         </CodeBlock>
-        <Paragraph>Omit the named `Buffer` argument and materialize into another new directory. The file then uses the default one-minute buffer. The compiler checks the template’s parameters and result, and the materializer writes the completed tree. Keep the generic function for calculations the running app needs. Use the construction template when you want the compiler tool to produce an artifact. [Construction templates](https://github.com/yuechen-li-dev/Copeland/blob/101b5b3826f7fbf3f2f564036756bd8991d51b3b/docs/Copeland/templates.md#declaration-and-instantiation).</Paragraph>
-        <Paragraph>When you already have an ordinary helper and only want to precompute one call, use [static evaluation](/copeland-ts/book/static-evaluation/).</Paragraph>
+        <Paragraph>Leave out `Buffer` and materialize into another directory; the file uses the default. The compiler checks the template's parameters and its `ProjectTree` result before anything is written. Keep generic functions for what the running app computes; use construction templates when you want the toolchain to produce an artifact. See [construction templates](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/templates.md#declaration-and-instantiation).</Paragraph>
     </Document>;
 }

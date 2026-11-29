@@ -1,8 +1,9 @@
 export function Values(): Document {
     return <Document>
-        <Paragraph>You have five minutes left and a task that takes two. Can you schedule it today? Start with a small rule. A task fits when its estimate is positive and no greater than the time available. An exact fit counts. A time budget of zero leaves every positive-duration task for later.</Paragraph>
-        <Heading level="2">Start with the TypeScript you already know</Heading>
-        <Paragraph>In traditional TypeScript, both quantities have type `number`. The parameter types and return type describe the shape of the call. The comparisons in `fitsToday` express the scheduling rule. The ternary in `queueLabel` chooses the text from that boolean.</Paragraph>
+        <Paragraph>You have five minutes left and a task that takes two. Can you schedule it today? The rule is small: a task fits when its estimate is positive and no greater than the time available. An exact fit counts. With zero minutes left, every positive-duration task waits.</Paragraph>
+        <Paragraph>Small rules like this are where most bugs live. In this chapter Copeland gives the rule two things TypeScript can't: a type that means *whole minutes*, and conditions that must be real booleans.</Paragraph>
+        <Heading level="2">The TypeScript version</Heading>
+        <Paragraph>In TypeScript both quantities are `number`. The comparisons express the rule and the ternary picks the label.</Paragraph>
         <CodeBlock language="typescript">
 function fitsToday(available: number, estimate: number): boolean {
     return estimate > 0 && estimate <= available;
@@ -29,10 +30,9 @@ Zero estimate: defer
 Whole two-minute slots: 2
 Fractional ratio: 2.5
         </CodeBlock>
-        <Paragraph>The five scheduling cases check the two things the rule cares about. The comparison with `available` separates an exact fit from a task one minute over budget. The comparison with zero rejects a zero-minute estimate even when there is ample time. JavaScript division gives 2.5 for five divided by two, so the positive-input example uses `Math.floor` to count complete slots. [TypeScript handbook on number](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#the-primitives-string-number-and-boolean).</Paragraph>
-        <Heading level="2">Choose the type of each quantity</Heading>
-        <Paragraph>Copeland can express both whole minutes and fractional quantities. The task rule asks for two whole-minute values and declares them as `int`, a signed 32-bit integer. An unannotated literal such as `5` infers `int`. A decimal literal such as `5.0` uses floating-point arithmetic. The ratio below explicitly uses `number`, Copeland’s double-precision floating-point type.</Paragraph>
-        <Paragraph>Replace `src/Hello.ts` from [Your first program](/copeland-ts/book/first-program/) with this program and run the Node build again. Compare all seven lines with the TypeScript version.</Paragraph>
+        <Paragraph>Two things in that program are quietly doing extra work. `number` is a double, so the slot count needs `Math.floor` to stay whole. And nothing stops a caller from passing `2.5` minutes, or from writing `if (estimate)` and treating zero as false and `-3` as true.</Paragraph>
+        <Heading level="2">The Copeland version</Heading>
+        <Paragraph>Copeland has `int`, a signed 32-bit integer, alongside `number`, its double-precision float. An unannotated literal like `5` is an `int`; a literal like `5.0` is a float. The rule takes whole minutes, so it says so.</Paragraph>
         <CodeBlock language="copeland">
 function FitsToday(available: int, estimate: int): boolean {
     return estimate > 0 && estimate <= available;
@@ -72,12 +72,20 @@ Zero estimate: defer
 Whole two-minute slots: 2
 Fractional ratio: 2.5
         </CodeBlock>
-        <Paragraph>The operands determine which division takes place. With two `int` operands, division truncates toward zero. That counts complete slots for positive minutes. With two floating-point operands, the same operator keeps the fractional part here. The first calculation deliberately uses a two-minute divisor. Integer division by zero fails, so a slot-count function that accepts estimates from callers would need to check the divisor first. The [numeric policy](https://github.com/yuechen-li-dev/Copeland/blob/2490894430af407b9ebefcf648a12008d9c8ba16/docs/Copeland/language/typescript-instinct-m26.md#numeric-and-mutation-policy) covers range, rounding, and overflow.</Paragraph>
-        <Heading level="2">Make the condition say what you mean</Heading>
-        <Paragraph>In JavaScript, a condition like `if (estimate)` treats zero as false and any negative finite number as true. That is a truthiness check. Here we have a more specific question. Is the estimate positive, and does it fit in the available time? The comparisons produce booleans, and `&&` requires both comparisons to be true.</Paragraph>
-        <Paragraph>Copeland conditions expect a boolean. `FitsToday` names that boolean and keeps the rule in one place. `QueueLabel` uses the result in an `if` expression. Each branch supplies the string to return, so the whole expression supplies one value. The final expression in each branch is the branch’s value, and only the selected branch runs.</Paragraph>
+        <Paragraph>Read the program for three differences.</Paragraph>
+        <List>
+            <Item>
+                <Paragraph>**Division follows the operand types.** Two `int`s divide as integers and truncate toward zero, so `available / estimate` counts whole slots without `Math.floor`. Two floats keep the fraction. Integer division by zero fails, so a function that accepts divisors from callers should check first. The [numeric policy](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/language/typescript-instinct-m26.md#numeric-and-mutation-policy) covers range, rounding and overflow.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>**Conditions are booleans.** There is no truthiness. `if (estimate)` is a type error, so the rule has to say what it means: positive, and within the time available.</Paragraph>
+            </Item>
+            <Item>
+                <Paragraph>**`if` is an expression.** `QueueLabel` returns an `if` whose branches each produce a string. The last expression in a branch is its value. Copeland has no ternary operator because it doesn't need one.</Paragraph>
+            </Item>
+        </List>
+        <Paragraph>You'll also notice the function names are PascalCase. That's the book's convention for operations a module exposes, as a book convention, in the style of .NET methods. Ordinary functions can also use camelCase. Keep the exported name `Main` in these launcher examples.</Paragraph>
         <Heading level="2">Try the boundaries</Heading>
-        <Paragraph>Change the fit comparison to strict less-than and rebuild. The exact-fit line changes to `defer` while the under-budget line still says `schedule today`. Restore the comparison and try passing `2.5` as the estimate. Check `obj/build.json` for the type diagnostic. A quoted `"2"` is a string and also fails the integer parameter check. If you want the scheduler to accept fractional minutes, that choice belongs in the function contract.</Paragraph>
-        <Paragraph>Next, collect several tasks using [records and collections](/copeland-ts/book/records-and-collections/). We’ll return to this time-budget rule when we split the queue into modules and test it on two runtimes.</Paragraph>
+        <Paragraph>Change the fit comparison to strict less-than and rebuild. The exact-fit line changes to `defer` while the under-budget line stays the same. Restore it, then pass `2.5` as the estimate and read the diagnostic in `obj/build.json`. A quoted `"2"` fails the same check. If the scheduler should accept fractional minutes, that's a decision for the function's signature, not something a caller can slip past it.</Paragraph>
     </Document>;
 }

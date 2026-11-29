@@ -1,8 +1,8 @@
 export function Classes(): Document {
     return <Document>
-        <Paragraph>Suppose your task queue has a 30-minute budget. Reserving time should keep the total within that limit. A Copeland class gives that value a name and puts the rules for creating and updating it in one place.</Paragraph>
-        <Heading level="2">Start with a TypeScript class</Heading>
-        <Paragraph>In traditional TypeScript, it is natural to store the used minutes in a private field and update it in a method. The method receives the object through `this`. If two variables refer to that object, both see the update.</Paragraph>
+        <Paragraph>A record lets anyone construct it and anyone `with` it. That's right for plain data. Some values have rules: a time budget can't go negative, and a reservation can't exceed what's left. A Copeland class is a record that owns its rules. Only the class can construct it or update it, so every value that exists has passed its checks.</Paragraph>
+        <Heading level="2">The TypeScript version</Heading>
+        <Paragraph>A TypeScript class keeps the used minutes in a private field and updates it through `this`.</Paragraph>
         <CodeBlock language="typescript">
 class TimeBudget {
     private used = 0;
@@ -33,10 +33,9 @@ console.log(saved.remaining(), budget.remaining());
         <CodeBlock language="output">
 10 10
         </CodeBlock>
-        <Paragraph>Even though `saved` was assigned before the reservation, it points to the same budget. That model is useful when every consumer needs to see the latest state of a shared object. In the task queue, it is also useful to hold on to the earlier budget so you can compare two scheduling choices.</Paragraph>
-        <Heading level="2">Construct a complete value</Heading>
-        <Paragraph>In Copeland, a class is an immutable, named type with a constructor and associated functions. Write `TimeBudget(30)` to call the constructor. It returns a complete budget value, or a typed error when the limit is invalid. The field declarations specify the shape, and the constructor supplies the values.</Paragraph>
-        <Paragraph>Save this example as `src/Hello.ts` in the workspace from [Your first program](/copeland-ts/book/first-program/). It uses the Result and `?` pattern from [Absence and failure](/copeland-ts/book/absence-and-failure/).</Paragraph>
+        <Paragraph>`saved` was taken before the reservation, and it changed anyway, because it's the same object. That's what you want when everyone must see the latest state. It's not what you want when you're comparing two scheduling choices, or keeping the budget from before a change.</Paragraph>
+        <Heading level="2">Construct a complete value, or an error</Heading>
+        <Paragraph>A Copeland class is an immutable, named type with a constructor and associated functions. There's no inheritance and no `this`. `TimeBudget(30)` calls the constructor, and because the constructor returns `TimeBudget ! BudgetError`, an invalid limit is a typed error rather than an exception.</Paragraph>
         <CodeBlock language="copeland">
 enum BudgetError {
     NegativeLimit,
@@ -98,11 +97,10 @@ export function Main(): string {
 Not enough time left
         </CodeBlock>
         <Heading level="2">Pass the value explicitly</Heading>
-        <Paragraph>`TimeBudget.reserve(before, 20)` passes the budget as an ordinary argument. The function checks the requested time, then uses `with` to produce the next budget. The earlier value still has all 30 minutes. A caller can keep it for comparison or pass the new value on to a reducer. The pipe in `after |> TimeBudget.remaining` is another spelling of `TimeBudget.remaining(after)`.</Paragraph>
-        <Paragraph>These functions belong to the class and name every argument they receive. Read a call such as `TimeBudget.remaining(after)` as applying the budget’s operation to a particular value. Use `after.limit` when you just need a public field. Copeland checks that the argument has the declared class type even if another value happens to have the same fields.</Paragraph>
-        <Heading level="2">Choose who can change the value</Heading>
-        <Paragraph>An ordinary record lets its callers construct a value and use `with` directly. Choose a class when those operations need to preserve a rule. In this example only the class can read `used`, construct a budget literal, or apply `with` to a budget. Callers go through the constructor and `TimeBudget.reserve`, so both entry points can check their inputs.</Paragraph>
-        <Paragraph>Try changing the initial limit from 30 to −1. The constructor should report “The limit must be zero or more.” Restore it, then try using `with` on `before` to set its `limit` to 5 from outside the class. The compiler rejects the update. To support lowering a limit, add an associated function that also checks how much time the budget has already reserved.</Paragraph>
-        <Paragraph>Next, organize these declarations across [modules, targets, and testing](/copeland-ts/book/modules-and-testing/). For the full class rules, see the [pure classes reference](https://github.com/yuechen-li-dev/Copeland/blob/e1a2773c830a1dbc2e68c7e06a7c32d13b593124/docs/Copeland/architecture/copeland-ts-pure-classes-cts-class-m1.md).</Paragraph>
+        <Paragraph>`TimeBudget.reserve(before, 20)` takes the budget as an ordinary argument, checks the request, and returns the next budget built with `with`. `before` still has all 30 minutes. The pipe in {"after |> TimeBudget.remaining"} is another way to write `TimeBudget.remaining(after)`.</Paragraph>
+        <Paragraph>Every function names every input, so a call like `TimeBudget.remaining(after)` says exactly which value it reads. Copeland also checks the argument is a `TimeBudget`, not some other value with the same fields.</Paragraph>
+        <Heading level="2">Decide who can change the value</Heading>
+        <Paragraph>Outside the class, nobody can read `used`, build a budget literal, or apply `with` to a budget. The constructor and `reserve` are the only ways in, so both can enforce the rules. Try setting the limit to −1: the constructor reports "The limit must be zero or more". Try `with` on `before` from outside the class: the compiler rejects it. To support lowering a limit, add an associated function that also checks what's already reserved.</Paragraph>
+        <Paragraph>See the [pure classes reference](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/architecture/copeland-ts-pure-classes-cts-class-m1.md) for the full rules.</Paragraph>
     </Document>;
 }

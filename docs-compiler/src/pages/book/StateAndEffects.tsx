@@ -1,8 +1,8 @@
 export function StateAndEffects(): Document {
     return <Document>
-        <Paragraph>In [Reduce UI events](/copeland-ts/book/reduce-ui-events/), a reducer chose the next screen from the current state and one event. An article load can also have a lifecycle of its own. It starts, waits for an answer, and ends with a title or an error. Once it ends, a second reply has nowhere to go. A Copeland `flow` gives those states and transitions names the compiler can check.</Paragraph>
-        <Heading level="2">Start with the TypeScript pattern</Heading>
-        <Paragraph>You can write the same state machine in traditional TypeScript with a union of states, a union of events, and a switch. When a transition calls for outside work, the reducer can return a description of that work along with the new state. The caller interprets the description, starts the request, and sends another event when the request finishes.</Paragraph>
+        <Paragraph>A reducer handles a screen whose events keep coming. A single article load is different: it has a beginning, a middle and an end. It starts, waits, and ends with a title or an error. After it ends, a second reply has nowhere to go. A Copeland `flow` declares those phases and transitions so the compiler can check them.</Paragraph>
+        <Heading level="2">The TypeScript version</Heading>
+        <Paragraph>A union of states, a union of events and a switch. When a transition needs outside work, the reducer returns a description of it, and the caller performs it.</Paragraph>
         <CodeBlock language="typescript">
 type LoadState =
     | { phase: "idle" }
@@ -44,9 +44,9 @@ console.log(started.effect?.kind, stale.state.phase, ready.state.phase);
         <CodeBlock language="output">
 readTitle loading ready
         </CodeBlock>
-        <Paragraph>Here the effect is data. It names the request the host should perform. The event describing the result carries the same ID. That gives the transition rule enough information to accept the right result and ignore the older one. You can test the decision with ordinary values and leave the network to a separate test.</Paragraph>
-        <Heading level="2">Declare the same transitions with flow</Heading>
-        <Paragraph>Save the next declaration as `ArticleLoad.ts` in a separate directory for the Node exercise below. This version adds a failure outcome. The `board` holds the data that survives across events. Each `state` lists the events it accepts, and the arrow names the next state.</Paragraph>
+        <Paragraph>Effects as data is a good idea: you can test the decision without a network. But the state machine itself is implicit. Nothing declares which events each state accepts, and nothing stops a later edit from adding a transition out of a finished state.</Paragraph>
+        <Heading level="2">Declare the transitions</Heading>
+        <Paragraph>In a `flow`, the `board` holds data that survives across events. Each `state` lists the events it accepts, guarded with `when`, and the arrow names the next state. Exactly one state is `initial`.</Paragraph>
         <CodeBlock language="copeland-fragment">
 flow ArticleLoad -> string ! string {
     board {
@@ -78,12 +78,12 @@ flow ArticleLoad -> string ! string {
     state Failed { fail board.message; }
 }
         </CodeBlock>
-        <Paragraph>Follow `Received` through the declaration. In `Idle` the event has no transition. In `Loading` the `when` guard compares its ID with the one on the board. If the guard passes, the title update and the move to `Ready` commit together. Entering `Ready` finishes the session with the title. Entering `Failed` ends it with the error declared after `!`.</Paragraph>
-        <Paragraph>The names and types describe the same rules we wrote in the TypeScript switch. Mark exactly one state as `initial` so the session knows where to start. The compiler checks the target state named after each arrow, the payload types, and the values returned by `finish` and `fail`. An event with no applicable edge leaves the session as it was. A retry can start a fresh session for the same article.</Paragraph>
-        <Heading level="2">Give the host control of effects</Heading>
-        <Paragraph>Keep the request in the host. In the TypeScript version the host sees a `readTitle` effect description. With `ArticleLoad` the host sends `Start` and begins the request if the transition is accepted. On success it delivers `Received`, and on failure it delivers `Rejected`. That keeps scheduling and I/O in the caller and makes the flow’s transition a synchronous decision. The caller still owns which session is current when several article selections overlap.</Paragraph>
-        <Heading level="2">Exercise the event flow from Node</Heading>
-        <Paragraph>In the directory with `ArticleLoad.ts`, save this harness as `effect-check.mjs`. It calls the pinned compiler’s generated JavaScript session methods. Each event has its own sender. The test injects a request function so you can exercise the effect boundary without a server.</Paragraph>
+        <Paragraph>Follow `Received`. In `Idle` there's no edge for it, so it does nothing. In `Loading`, the guard compares IDs; if it passes, the board update and the move to `Ready` commit together. Entering `Ready` finishes the session with the title (`finish`); entering `Failed` ends it with the error type declared after `!` (`fail`).</Paragraph>
+        <Paragraph>The compiler checks every target state, every payload type and the values passed to `finish` and `fail`. The flow's signature, {"-> string ! string"}, is a Result type: a flow is a typed computation that ends in success or failure.</Paragraph>
+        <Heading level="2">The host runs the effects</Heading>
+        <Paragraph>In the TypeScript version the host interprets a `readTitle` description. With a flow, the host sends `Start`, and if the transition is accepted it begins the request, then delivers `Received` or `Rejected`. I/O and scheduling stay in the host; every transition is a synchronous, checkable decision.</Paragraph>
+        <Heading level="2">Test the flow from Node</Heading>
+        <Paragraph>The generated JavaScript gives each event its own sender, and each send reports what happened: `Transitioned`, `Unhandled`, `Completed`, `Failed` or `Terminal`. The test injects the request function, so it runs without a server.</Paragraph>
         <CodeBlock language="javascript">
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -125,14 +125,15 @@ test("the host runs the effect and delivers its outcome", async () => {
     assert.equal(failure.error, "Timed out");
 });
         </CodeBlock>
-        <Paragraph>Use the single-file JavaScript emitter for this exercise. Put the harness after the generated code so it can access the flow factory in the same module. Run these commands in PowerShell.</Paragraph>
+        <Paragraph>Use the single-file JavaScript emitter, append the harness, and run it (PowerShell):</Paragraph>
         <CodeBlock language="powershell">
 tscl compile ArticleLoad.ts --emit javascript --out flow.generated.mjs
 Get-Content flow.generated.mjs, effect-check.mjs | Set-Content flow.test.mjs
 node --test flow.test.mjs
         </CodeBlock>
-        <Heading level="2">Step through work explicitly</Heading>
-        <Paragraph>Copeland also has an execution form of `flow` for code the caller advances explicitly. Parentheses after the flow name introduce its inputs. A call to `step` advances one state body and returns a new frame. Save this example as `src/Hello.ts` in the workspace from [Your first program](/copeland-ts/book/first-program/). This flow prepares a preview in two steps so the caller can choose when to continue.</Paragraph>
+        <Paragraph>The stale reply is `Unhandled`, and a reply after completion is `Terminal`. Those are the two cases from [Handle out-of-order responses](/copeland-ts/book/stale-ui-responses/), and here the runtime reports them for you.</Paragraph>
+        <Heading level="2">Flows you step yourself</Heading>
+        <Paragraph>A `flow` can also describe work the caller advances. Parentheses after the name declare its inputs, and each `step` runs one state body and returns a new frame.</Paragraph>
         <CodeBlock language="copeland">
 flow Preview(title: string) -> string {
     board { label: string = ""; }
@@ -162,8 +163,8 @@ export function Main(): string {
         <CodeBlock language="output">
 Preview: Patterns in UI
         </CodeBlock>
-        <Paragraph>The first step stores the label and advances to `Publish`. The second runs that state body and completes. Event flows such as `ArticleLoad` advance on incoming events. Execution flows such as `Preview` advance when the caller steps the frame. Choose based on what drives the work.</Paragraph>
-        <Paragraph>Use a reducer for a screen whose events keep coming. Use a flow when the work has named phases and the allowed transitions depend on where you are. A screen can use both. It can retain the selected article in a reducer while a flow tracks one load. The renderer’s component-local `state`, `on`, and `effect` declarations follow a separate [component runtime contract](https://github.com/yuechen-li-dev/Copeland/blob/e1a2773c830a1dbc2e68c7e06a7c32d13b593124/docs/Copeland/language/components.md).</Paragraph>
-        <Paragraph>Next, [score independent items with batch](/copeland-ts/book/batch-estimates/) once a load has given you the data to work on.</Paragraph>
+        <Paragraph>Event flows like `ArticleLoad` advance when events arrive. Execution flows like `Preview` advance when you step them. Choose by what drives the work.</Paragraph>
+        <Heading level="2">Reducer or flow?</Heading>
+        <Paragraph>Use a reducer for a screen that keeps receiving events. Use a flow for work with named phases where legal transitions depend on the phase. A screen can use both: a reducer for the selected article, a flow for each load. Component-local `state`, `on` and `effect` follow a separate [component contract](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/language/components.md).</Paragraph>
     </Document>;
 }

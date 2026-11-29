@@ -37,8 +37,9 @@ test("native TSX emits typed document events and static articles", () => {
   assert.match(html, /data-language="tsx"><span class="syntax-keyword">export<\/span>/);
   assert.match(html.replaceAll(/<\/?span[^>]*>/g, ""), /&lt;Document&gt;/);
   const installation = outputs.get("/copeland-ts/installation/").content;
-  assert.match(installation, /--source \.\/copeland-preview\/nuget/);
-  assert.match(installation, /copeland-ts-0\.1\.0-preview\.1\.vsix/);
+  assert.match(installation, /--tool-path \.\/tools/);
+  assert.match(installation, /--configfile BookTool\.Config/);
+  assert.match(installation, /copeland-ts-0\.1\.0-preview\.2\.vsix/);
   const oct = outputs.get("/oct/cli/").content;
   assert.match(oct, /oct &lt;command&gt;/);
   for (const anchor of [
@@ -76,18 +77,20 @@ test("the static highlighter preserves and escapes the original snippet", () => 
   assert.equal(HighlightCode(source, "output"), Escape(source));
 });
 
-test("the project placeholder links to a book with ordered chapter navigation", () => {
+test("the project overview links to a book with ordered chapter navigation", () => {
   const pages = checked(PlanPages());
   const base = "/copeland-ts/book/";
   const sections = [
     ["", [""]],
-    ["Getting started", ["editor-setup", "first-program"]],
-    ["Copeland TS basics", ["values-and-functions", "records-and-collections", "record-tables-and-queries", "enums-and-match", "absence-and-failure", "classes", "modules-and-testing"]],
+    ["Getting started", ["tour", "first-program", "editor-setup"]],
+    ["Copeland TS basics", ["values-and-functions", "records-and-collections", "record-tables-and-queries", "enums-and-match", "absence-and-failure", "classes", "types-and-interfaces", "modules-and-testing"]],
     ["Build a UI", ["first-view", "model-ui-state", "reduce-ui-events", "wire-ui-events", "layout-and-styling", "reusable-components", "forms-and-accessibility"]],
     ["Concurrency", ["async-estimates", "stale-ui-responses", "state-and-effects-with-flow", "batch-estimates"]],
     ["Ship the UI", ["test-your-ui", "publish-your-ui"]],
-    ["Metaprogramming", ["types-and-interfaces", "generics-and-templates", "static-evaluation"]],
+    ["Programs that run at build time", ["generics-and-templates", "static-evaluation"]],
     ["Packages and interoperability", ["npm-packages", "nuget-packages", "package-targets"]],
+    ["Beyond applications", ["writing-the-book", "visual-typescript"]],
+    ["Appendix", ["coming-from-typescript"]],
   ];
   const route = (slug) => slug ? base + slug + "/" : base;
   const bookRoutes = sections.flatMap(([, slugs]) => slugs.map(route));
@@ -96,7 +99,7 @@ test("the project placeholder links to a book with ordered chapter navigation", 
   const index = chapters[0];
   const indexHtml = checked(RenderArticle(index, Content(index.page.id))).content;
   const indexArticle = indexHtml.split("<article>")[1].split("</article>")[0];
-  const contents = indexArticle.slice(indexArticle.indexOf("<h2"));
+  const contents = indexArticle.slice(indexArticle.indexOf('<h2 id="getting-started">'));
   assert.deepEqual(
     Array.from(contents.matchAll(/href="(\/copeland-ts\/book\/[^"]+)"/g), ([, url]) => url),
     bookRoutes.slice(1),
@@ -106,6 +109,7 @@ test("the project placeholder links to a book with ordered chapter navigation", 
     "forms-and-accessibility", "test-your-ui", "publish-your-ui",
   ].map(route);
   assert.match(indexArticle, /href="\/copeland-ts\/book\/example\/"/);
+  assert.match(indexArticle, /0\.1\.0-preview\.2 book build/);
   assert.doesNotMatch(contents, /Planned chapter\./);
   for (const chapter of chapters) {
     assert.deepEqual(chapter.navigation.map((group) => [group.title, group.links.map((link) => link.url)]),
@@ -113,6 +117,7 @@ test("the project placeholder links to a book with ordered chapter navigation", 
     const { content } = checked(RenderArticle(chapter, Content(chapter.page.id)));
     assert.ok(content.includes(`aria-current="page" href="${chapter.route}"`));
     assert.doesNotMatch(content, /<script\b/);
+    assert.doesNotMatch(content, /(?:Check:|TODO:|Project homepage in progress)/);
     if (chapter.page.part) {
       assert.ok(content.includes(`<details open><summary>${chapter.page.part}</summary>`));
     }
@@ -123,7 +128,8 @@ test("the project placeholder links to a book with ordered chapter navigation", 
   }
 
   const front = checked(RenderDirectories()).find((file) => file.path === "/copeland-ts/");
-  assert.match(front.content, /Project homepage in progress/);
+  assert.match(front.content, /immutable application values/);
+  assert.match(front.content, /href="\/copeland-ts\/installation\//);
   assert.match(front.content, /href="\/copeland-ts\/book\/">The Copeland TS Book</);
   assert.doesNotMatch(front.content, /href="\/copeland-ts\/book\/first-program\//);
 });

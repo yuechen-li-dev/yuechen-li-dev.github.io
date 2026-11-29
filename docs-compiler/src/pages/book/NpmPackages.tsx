@@ -1,15 +1,10 @@
 export function NpmPackages(): Document {
     return <Document>
-        <Paragraph>The task queue needs to turn a title into a camel-case label. The `change-case` package already does that. Install it through the workspace and declare the one export the queue calls. Copeland emits a regular JavaScript import and Node runs the package.</Paragraph>
+        <Paragraph>The queue needs to turn a title into a camel-case label. The `change-case` package does that. Declare the dependency and the one export the queue calls; Copeland emits a normal JavaScript import and Node runs the package.</Paragraph>
         <Heading level="2">Set up the compiler and package manager</Heading>
-        <Paragraph>Start in an empty directory with Node, .NET 10, and [TSPack v0.1.14-m80i.2](https://github.com/yuechen-li-dev/tspack/releases/tag/v0.1.14-m80i.2). Build the compiler revision used by this book into the project’s `tools` directory. Use this build even if you have the published Preview 1 CLI on your PATH. The published CLI rejects this TSPack build request with `COPE-TSCL-0005`.</Paragraph>
-        <CodeBlock language="console">
-git clone https://github.com/yuechen-li-dev/Copeland.git ../Copeland
-git -C ../Copeland checkout --detach 101b5b3826f7fbf3f2f564036756bd8991d51b3b
-dotnet build ../Copeland/src/Copeland/Copeland.Cli/Copeland.Cli.csproj -c Release -o tools
-        </CodeBlock>
+        <Paragraph>Start in an empty directory with Node.js 22 and the .NET 10 SDK. Install [TSPack v0.1.14-m80i.2](https://github.com/yuechen-li-dev/tspack/releases/tag/v0.1.14-m80i.2). Install the [book toolchain](/copeland-ts/installation/) into `./tools` in this project, using the absolute path to the book’s feed in the installation command.</Paragraph>
         <Heading level="2">Declare the dependency and its signature</Heading>
-        <Paragraph>Save the following as `manifest.tsx`. Use `./tools/Copeland.Cli.exe` as the compiler path on Windows. If you already built this compiler revision, point the manifest at your existing executable.</Paragraph>
+        <Paragraph>Save this as `manifest.tsx`. On Windows, use `./tools/tscl.exe` as the compiler path; on Linux use the path shown.</Paragraph>
         <CodeBlock language="tsx">
 import { define, dep, npm } from "tspack/manifest";
 
@@ -18,7 +13,7 @@ const changeCase = dep(npm("change-case", "5.4.4"));
 export default define(
     <Workspace name="queue-npm" runtime="nodejs">
         <Package name="queue-npm" version="1.0.0" kind="app"
-            compiler="tscl" compilerPath="./tools/Copeland.Cli"
+            compiler="tscl" compilerPath="./tools/tscl"
             dependencies={{ values: [changeCase] }}>
             <Policies types={{ missingTypes: "ignore" }} />
             <Targets rows={[{
@@ -36,12 +31,12 @@ export default define(
     </Workspace>,
 );
         </CodeBlock>
-        <Paragraph>The dependency tells TSPack which package and version to resolve. Copeland reads the target’s contract for the named export and the types of its arguments and return value. This recipe needs no TypeScript declaration file. The actual library has optional settings, and the queue declares the single-string call it needs. The contract is an assertion about that export, so run the application against the locked package and rerun its tests when you update the lockfile. [change-case package](https://www.npmjs.com/package/change-case/v/5.4.4).</Paragraph>
-        <Paragraph>Save this tiny project identity as `Queue.csproj`, as in [Your first program](/copeland-ts/book/first-program/). The workspace uses it to identify the files Copeland owns. The Node build still emits JavaScript.</Paragraph>
+        <Paragraph>The dependency tells TSPack what to resolve and lock. The `npmContracts` entry tells Copeland the type of the one export you use: `camelCase` takes a string and returns a string. You don't need a `.d.ts` file, and you don't declare the whole library, only the call your code makes. The real function has optional settings; the queue asserts the one-argument form it needs. See the [change-case package](https://www.npmjs.com/package/change-case/v/5.4.4).</Paragraph>
+        <Paragraph>Save the project identity as `Queue.csproj`:</Paragraph>
         <CodeBlock language="xml">
 <Project Sdk="Microsoft.NET.Sdk" />
         </CodeBlock>
-        <Paragraph>Save the target and source selection as `tsconfig.tsx`.</Paragraph>
+        <Paragraph>Save the workspace as `tsconfig.tsx`:</Paragraph>
         <CodeBlock language="tsx">
 import { defineTypeScriptWorkspace } from "copeland/workspace";
 
@@ -56,7 +51,7 @@ export default defineTypeScriptWorkspace({
     },
 });
         </CodeBlock>
-        <Paragraph>Save the queue’s entry point as `src/Main.ts`.</Paragraph>
+        <Paragraph>And the entry point as `src/Main.ts`. It looks exactly like a TypeScript import.</Paragraph>
         <CodeBlock language="copeland-npm">
 import { camelCase } from "change-case";
 
@@ -64,7 +59,7 @@ export function Main(): string {
     return camelCase("Ship the docs");
 }
         </CodeBlock>
-        <Heading level="2">Resolve, build, and run</Heading>
+        <Heading level="2">Resolve, build and run</Heading>
         <CodeBlock language="console">
 tspack update
 tspack sync
@@ -74,9 +69,9 @@ node dist/main.js
         <CodeBlock language="output">
 shipTheDocs
         </CodeBlock>
-        <Paragraph>Use `update` to resolve changed dependencies and write the lockfile. Check the lockfile in. Use `sync` to reproduce that resolution from another checkout. For this recipe, build through TSPack so it supplies the resolved function contract to the compiler. A standalone project build has a different input path.</Paragraph>
-        <Heading level="2">Follow the call into Node</Heading>
-        <Paragraph>Open `dist/src/Main.js`. The call and its named ESM import survive compilation. Node resolves that import to the installed package, which needs to be available when you run or deploy the output. Copeland checks this call against the declared signature. TSPack handles the locked dependency and Node provides the package’s actual implementation.</Paragraph>
+        <Paragraph>`update` resolves dependencies and writes the lockfile; commit it. `sync` reproduces that resolution on another checkout. Build through TSPack so it hands the resolved contract to the compiler.</Paragraph>
+        <Heading level="2">What the compiler emitted</Heading>
+        <Paragraph>Open `dist/src/Main.js`. The import and the call survive as written:</Paragraph>
         <CodeBlock language="javascript">
 import { camelCase } from "change-case";
 
@@ -86,8 +81,8 @@ function Main() {
 
 export { Main };
         </CodeBlock>
-        <Paragraph>Try passing `42` to camelCase. Copeland reports a type error before Node runs. Try removing the export from the contract while leaving the package installed. The compiler can no longer bind that import. A successful build still relies on the package honoring the signature at runtime. A thrown JavaScript exception stays a host exception unless you handle it at the boundary.</Paragraph>
-        <Paragraph>A browser target also needs a browser-compatible package entry. Node built-ins and native addons do not get browser implementations through a manifest declaration. TSPack has a separate browser materialization path that prepares package entries and an import map for that target. [TSPack browser integration](https://github.com/yuechen-li-dev/tspack/blob/c830bd678f3e74700f89851af4f394d5a4054012/docs/reviews/tspack-tscl-browser-m1.md).</Paragraph>
-        <Paragraph>Next, call a library from the other ecosystem in [Use NuGet packages](/copeland-ts/book/nuget-packages/). Then see how [npm calls work from .NET](/copeland-ts/book/package-targets/).</Paragraph>
+        <Paragraph>There's no wrapper and no runtime layer. Node resolves the import to the installed package, which must be present where you run or deploy.</Paragraph>
+        <Paragraph>Pass `42` to `camelCase` and the build fails before Node runs. Remove the export from the contract and the import no longer binds. The contract is an assertion about the package, so rerun your tests when you update the lockfile. A JavaScript exception thrown by the package stays a host exception unless you handle it at the boundary.</Paragraph>
+        <Paragraph>A browser target needs a browser-compatible entry for the package; Node built-ins and native addons don't get browser implementations from a manifest. TSPack has a separate [browser materialization path](https://github.com/yuechen-li-dev/tspack/blob/c830bd678f3e74700f89851af4f394d5a4054012/docs/reviews/tspack-tscl-browser-m1.md) that prepares package entries and an import map.</Paragraph>
     </Document>;
 }

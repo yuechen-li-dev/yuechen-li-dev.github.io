@@ -4,6 +4,10 @@ import { Installation } from "./pages/Installation";
 import { OctCli } from "./pages/OctCli";
 import { WritingDocs } from "./pages/WritingDocs";
 import { Book } from "./pages/book/Book";
+import { Tour } from "./pages/book/Tour";
+import { WritingTheBook } from "./pages/book/WritingTheBook";
+import { VisualTypeScript } from "./pages/book/VisualTypeScript";
+import { ComingFromTypeScript } from "./pages/book/ComingFromTypeScript";
 import { FirstProgram } from "./pages/book/FirstProgram";
 import { Values } from "./pages/book/Values";
 import { Records } from "./pages/book/Records";
@@ -35,7 +39,7 @@ import { UiPublishing } from "./pages/book/UiPublishing";
 import { Style } from "./Theme";
 
 export enum PageId {
-    Install, Author, Cli, BookIndex, FirstProgram, EditorSetup, Values, Records, RecordTables, Enums, Fallibility, Classes, Modules,
+    Install, Author, Cli, BookIndex, Tour, WritingTheBook, VisualTypeScript, ComingFromTypeScript, FirstProgram, EditorSetup, Values, Records, RecordTables, Enums, Fallibility, Classes, Modules,
     FirstView, InteractiveUi, UiLayout, UiComponents, UiForms, UiTesting, UiPublishing,
     ScreenState, UiEvents, StaleResponses, StateAndEffects, AsyncEstimates, BatchEstimates,
     TypeRequirements, GenericsTemplates, StaticEvaluation,
@@ -75,16 +79,18 @@ function Origin(): string { return "https://yuechen-li-dev.github.io"; }
 function Projects(): Project[] {
     return [
         { slug: "aetheris", title: "Aetheris", summary: "Engineering CAD, Firmament, and the Aetheris Preview 2 manual.", pages: [] },
-        { slug: "copeland-ts", title: "Copeland TS", summary: "Learn Copeland TS and build an interactive UI.", pages: [
+        { slug: "copeland-ts", title: "Copeland TS", summary: "TypeScript-shaped syntax, immutable application values, and JavaScript and .NET targets. Start with the book, then build an interactive UI.", pages: [
             { id: PageId.BookIndex, slug: "book", part: "", title: "The Copeland TS Book", summary: "Learn Copeland TS by building small programs and a browser UI.", source: "" },
-            { id: PageId.EditorSetup, slug: "editor-setup", part: "Getting started", title: "Set up your editor", summary: "Check the toolchain and verify file ownership in a mixed VS Code workspace.", source: "" },
+            { id: PageId.Tour, slug: "tour", part: "Getting started", title: "A short tour", summary: "Read a small program about record updates, absence, and failure.", source: "" },
             { id: PageId.FirstProgram, slug: "first-program", part: "Getting started", title: "Your first program", summary: "Compile a Copeland module and run it in Node.", source: "" },
+            { id: PageId.EditorSetup, slug: "editor-setup", part: "Getting started", title: "Set up your editor", summary: "Check the toolchain and verify file ownership in a mixed VS Code workspace.", source: "" },
             { id: PageId.Values, slug: "values-and-functions", part: "Copeland TS basics", title: "Values and functions", summary: "Use explicit types to define and call a rule.", source: "" },
             { id: PageId.Records, slug: "records-and-collections", part: "Copeland TS basics", title: "Records and collections", summary: "Model tasks, update records, and build arrays.", source: "" },
             { id: PageId.RecordTables, slug: "record-tables-and-queries", part: "Copeland TS basics", title: "Record tables and queries", summary: "Declare a typed table, filter and project its rows, and calculate totals.", source: "" },
             { id: PageId.Enums, slug: "enums-and-match", part: "Copeland TS basics", title: "Payload enums and match", summary: "Model alternatives and handle each case.", source: "" },
             { id: PageId.Fallibility, slug: "absence-and-failure", part: "Copeland TS basics", title: "Absence and failure", summary: "Use Option and Result to express distinct outcomes.", source: "" },
             { id: PageId.Classes, slug: "classes", part: "Copeland TS basics", title: "Classes and immutable values", summary: "Validate construction and give a value its own update rules.", source: "" },
+            { id: PageId.TypeRequirements, slug: "types-and-interfaces", part: "Copeland TS basics", title: "Name types and express requirements", summary: "Use aliases to name types and interfaces to constrain reusable operations.", source: "" },
             { id: PageId.Modules, slug: "modules-and-testing", part: "Copeland TS basics", title: "Modules, targets, and testing", summary: "Organize code and test the target you ship.", source: "" },
             { id: PageId.FirstView, slug: "first-view", part: "Build a UI", title: "Render your first view", summary: "Build a TSX article panel and open it in the browser.", source: "" },
             { id: PageId.ScreenState, slug: "model-ui-state", part: "Build a UI", title: "Model a loading screen", summary: "Turn a TypeScript kind union into a payload enum and render every case.", source: "" },
@@ -99,12 +105,14 @@ function Projects(): Project[] {
             { id: PageId.BatchEstimates, slug: "batch-estimates", part: "Concurrency", title: "Score independent items with batch", summary: "Apply the queue rule to an array and keep the results in input order.", source: "" },
             { id: PageId.UiTesting, slug: "test-your-ui", part: "Ship the UI", title: "Test the UI", summary: "Check state transitions and exercise the rendered screen in a browser.", source: "" },
             { id: PageId.UiPublishing, slug: "publish-your-ui", part: "Ship the UI", title: "Build and publish the UI", summary: "Serve the browser output from a clean static directory.", source: "" },
-            { id: PageId.TypeRequirements, slug: "types-and-interfaces", part: "Metaprogramming", title: "Name types and express requirements", summary: "Use aliases to name types and interfaces to constrain reusable operations.", source: "" },
-            { id: PageId.GenericsTemplates, slug: "generics-and-templates", part: "Metaprogramming", title: "Reuse code with generics and templates", summary: "Reuse a declaration across types, specialize it with static arguments, or construct a value at build time.", source: "" },
-            { id: PageId.StaticEvaluation, slug: "static-evaluation", part: "Metaprogramming", title: "Precompute values with static", summary: "Evaluate a known part of the program at build time and weigh the cost of embedding it.", source: "" },
+            { id: PageId.GenericsTemplates, slug: "generics-and-templates", part: "Programs that run at build time", title: "Reuse code with generics and templates", summary: "Reuse a declaration across types, specialize it with static arguments, or construct a value at build time.", source: "" },
+            { id: PageId.StaticEvaluation, slug: "static-evaluation", part: "Programs that run at build time", title: "Precompute values with static", summary: "Evaluate a known part of the program at build time and weigh the cost of embedding it.", source: "" },
             { id: PageId.NpmPackages, slug: "npm-packages", part: "Packages and interoperability", title: "Use npm packages", summary: "Lock a JavaScript dependency, declare a typed import, and run the emitted code on Node.", source: "" },
             { id: PageId.NugetPackages, slug: "nuget-packages", part: "Packages and interoperability", title: "Use NuGet packages", summary: "Restore a .NET assembly and call it directly from generated C#.", source: "" },
             { id: PageId.PackageTargets, slug: "package-targets", part: "Packages and interoperability", title: "Use both ecosystems in one app", summary: "Trace an npm call across the .NET-to-Node bridge and use its result with a NuGet library.", source: "" },
+            { id: PageId.WritingTheBook, slug: "writing-the-book", part: "Beyond applications", title: "This book is a Copeland program", summary: "See how typed documents become chapters and runnable examples.", source: "" },
+            { id: PageId.VisualTypeScript, slug: "visual-typescript", part: "Beyond applications", title: "Shaders in the same language", summary: "Meet the GPU profile and its bounded WGSL path.", source: "" },
+            { id: PageId.ComingFromTypeScript, slug: "coming-from-typescript", part: "Appendix", title: "Coming from TypeScript", summary: "Translate familiar patterns and migrate one boundary at a time.", source: "" },
             { id: PageId.Install, slug: "installation", part: "", title: "Installation", summary: "Install the qualified Copeland TS preview compiler and extension.",
                 source: "" },
             { id: PageId.Author, slug: "writing-docs", part: "", title: "Writing docs", summary: "Author typed pages with native document components.", source: "" },
@@ -122,6 +130,10 @@ export function Content(id: PageId): Document {
         Author => WritingDocs(),
         Cli => OctCli(),
         BookIndex => Book(),
+        Tour => Tour(),
+        WritingTheBook => WritingTheBook(),
+        VisualTypeScript => VisualTypeScript(),
+        ComingFromTypeScript => ComingFromTypeScript(),
         EditorSetup => EditorSetup(),
         FirstProgram => FirstProgram(),
         Values => Values(),
@@ -225,11 +237,10 @@ export function RenderDirectories(): StaticFile[] ! string {
         const links = MutableList<ProjectLink>();
         for (let entry: int = 0; entry < project.pages.length; entry = entry + 1) {
             const page: Page = project.pages[entry];
-            if (project.slug == "copeland-ts" && page.slug != "book") { continue; }
+            if (project.slug == "copeland-ts" && page.part != "") { continue; }
             links.append({ title: page.title, url: PageRoute(project.slug, page)?, summary: page.summary });
         }
-        const summary: string = if project.slug == "copeland-ts" { "Project homepage in progress." } else { project.summary };
-        output.append({ path: root, content: RenderIndex(project.title, summary, links.freeze(), Origin() + root) });
+        output.append({ path: root, content: RenderIndex(project.title, project.summary, links.freeze(), Origin() + root) });
     }
     output.append({ path: "/", content: RenderIndex("Project documentation",
         "Browse the manuals and reference guides for each engineering project.", cards.freeze(), Origin() + "/") });

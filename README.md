@@ -10,10 +10,15 @@ and technical diagrams live in `public/aetheris/assets`.
 ## Build and check
 
 Use the TSPack release in `.tspack-version`, Node.js 22, and .NET 10.
-The [Pages workflow](.github/workflows/pages.yml) pins and builds the Copeland CLI
-from source. For a local build, build that same Copeland revision and set
-`COPELAND_CLI` to the absolute path of its `Copeland.Cli.dll`. The default
-location is `.tspack/copeland/Copeland.Cli.dll`.
+The [Pages workflow](.github/workflows/pages.yml) packs and installs the pinned
+Copeland tool and SDK from a local feed. Follow the [book installation guide](https://yuechen-li-dev.github.io/copeland-ts/installation/)
+to use the provided feed or build it from source. For a local build, set
+`COPELAND_CLI` to the absolute path of the installed tool’s `Copeland.Cli.dll`
+inside its `.store` directory. Use `COPELAND_BOOK_TSCL` for the absolute path
+to the installed `tscl` executable (`tscl.exe` on Windows), and
+`COPELAND_BOOK_FEED` for the local NuGet feed used by the package recipe.
+Without overrides, the checks expect the CLI in `.tspack/copeland` and the feed
+in `.tspack/book-feed`.
 
 ```sh
 tspack sync
