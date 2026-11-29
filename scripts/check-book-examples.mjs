@@ -109,6 +109,35 @@ function packageRecipe(slug, languages) {
   return blocks.map((block) => block.text);
 }
 
+async function writePreviewConfig(project) {
+  const [config] = packageRecipe("package-targets", ["xml"]);
+  const feedPlaceholder = "/path/to/copeland-preview/nuget";
+  assert.ok(config.includes(feedPlaceholder), "Missing preview feed placeholder");
+  const feedValue = previewFeed.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  await writeFile(join(project, "NuGet.Config"), config.replace(feedPlaceholder, feedValue), "utf8");
+}
+
+async function checkClrTestRecipe(scratch) {
+  const [module, project, test] = packageRecipe("modules-and-testing", ["copeland:Tasks.ts", "xml", "copeland-clr-test"]);
+  const testRoot = join(scratch, "clr-test");
+  await mkdir(testRoot);
+  await writePreviewConfig(testRoot);
+  await writeFile(join(testRoot, "QueueTests.csproj"), project, "utf8");
+  await writeFile(join(testRoot, "Tasks.ts"), module, "utf8");
+  await writeFile(join(testRoot, "QueueTests.tsxtest"), test.replaceAll("\r\n", "\n"), "utf8");
+  const options = {
+    cwd: testRoot,
+    encoding: "utf8",
+    timeout: 90000,
+    env: { ...process.env, NUGET_PACKAGES: join(testRoot, "obj", "preview-packages"), DOTNET_CLI_UI_LANGUAGE: "en" },
+  };
+  execFileSync("dotnet", ["restore", "--configfile", "NuGet.Config"], { ...options, stdio: "inherit" });
+  const result = execFileSync("dotnet", ["test", "--no-restore"], options);
+  assert.match(result, /Failed:\s*0,\s*Passed:\s*1,\s*Skipped:\s*0,\s*Total:\s*1/);
+  console.log("Verified the published .tsxtest recipe (.NET)");
+}
+
 async function checkPackageRecipes(scratch) {
   const [manifest, identity, workspace, npmSource, npmOutput, emittedJs] = packageRecipe("npm-packages",
     ["tsx", "xml", "tsx", "copeland-npm", "output", "javascript"]);
@@ -139,12 +168,7 @@ async function checkPackageRecipes(scratch) {
   await writeFile(join(nugetRoot, "Queue.csproj"), project, "utf8");
   await writeFile(join(nugetRoot, "QueueJson.ts"), nugetSource, "utf8");
   await writeFile(join(nugetRoot, "Program.cs"), host, "utf8");
-  const [config] = packageRecipe("package-targets", ["xml"]);
-  const feedPlaceholder = "/path/to/copeland-preview/nuget";
-  assert.ok(config.includes(feedPlaceholder), "Missing preview feed placeholder");
-  const feedValue = previewFeed.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  await writeFile(join(nugetRoot, "NuGet.Config"), config.replace(feedPlaceholder, feedValue), "utf8");
+  await writePreviewConfig(nugetRoot);
   const dotnetOptions = {
     cwd: nugetRoot,
     encoding: "utf8",
@@ -166,6 +190,7 @@ let templateCount = 0;
 const scratch = await mkdtemp(join(root, ".tspack", "book-examples-"));
 try {
   await checkPackageRecipes(scratch);
+  await checkClrTestRecipe(scratch);
   for (const [index, example] of examples.entries()) {
     const exampleRoot = join(scratch, String(index + 1));
     const label = example.route + " example " + (index + 1);

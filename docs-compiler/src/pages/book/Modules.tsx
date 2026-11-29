@@ -96,6 +96,41 @@ node --test queue.test.mjs
                 <Paragraph>**TSPack:** write `.xtest.tsx` suites against the emitted JavaScript boundary.</Paragraph>
             </Item>
         </List>
+        <Heading level="2">Run a Copeland test with xUnit</Heading>
+        <Paragraph>Use `dotnet test` when you want to test the rule directly on .NET rather than compare the text printed by a launcher. Make a fresh directory, copy the `Tasks.ts` module from the start of the chapter into it, and save this as `QueueTests.csproj`. The Copeland SDK discovers `.tsxtest` files and runs them through xUnit.</Paragraph>
+        <CodeBlock language="xml">
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Copeland.TS.Sdk" Version="0.1.0-preview.2" PrivateAssets="all" />
+        <CopelandCompile Include="Tasks.ts" />
+    </ItemGroup>
+</Project>
+        </CodeBlock>
+        <Paragraph>Save the assertion as `QueueTests.tsxtest` next to the project, using LF line endings. The test attribute reader in this preview does not accept CRLF.</Paragraph>
+        <CodeBlock language="copeland-clr-test">
+using Xunit;
+import { QueueLabel } from "./Tasks";
+
+[Fact]
+export function ExactFitCanBeScheduled(): void {
+    Assert.True(QueueLabel(5, 5) == "schedule today");
+}
+        </CodeBlock>
+        <Paragraph>Copy the [preview feed configuration](/copeland-ts/book/package-targets/#run-an-npm-package-from-net) to this directory and update its feed path. Set `NUGET_PACKAGES` to the project’s absolute `obj/preview-packages` directory: use the environment variable rather than only passing `--packages` to restore, so the generated xUnit project uses the same cache.</Paragraph>
+        <CodeBlock language="powershell">
+$env:NUGET_PACKAGES = Join-Path (Get-Location) 'obj/preview-packages'
+        </CodeBlock>
+        <CodeBlock language="bash">
+export NUGET_PACKAGES="$PWD/obj/preview-packages"
+        </CodeBlock>
+        <CodeBlock language="console">
+dotnet restore --configfile NuGet.Config
+dotnet test --no-restore
+        </CodeBlock>
+        <Paragraph>One test should pass. Change the condition in `FitsToday` from “less than or equal” to “less than.” Rerun the test: it now fails because the exact-fit task was deferred. Restore the original condition before moving on.</Paragraph>
         <Paragraph>The [Node migration guide](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/authoring/incremental-migration.md) shows how to move one export of an existing TypeScript project to Copeland while the rest stays on `tsc`. The [authoring guide](https://github.com/yuechen-li-dev/Copeland/blob/c8ca8506ace9869b7aed46b00be0db42ec12d756/docs/Copeland/authoring/copeland-typescript-guide.md) covers host contracts and diagnostics.</Paragraph>
     </Document>;
 }
